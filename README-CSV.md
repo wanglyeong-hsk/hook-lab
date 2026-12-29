@@ -1,9 +1,28 @@
-# Hook Lab v2 + CSV review build (local only)
+# CSV import format
 
-Base: the nine files in `hook-lab-v2-source.zip`, byte-verified against the locally reviewed Notion v2 snapshot. This is a local QA candidate, not a shared-repository update or deployment.
+Hook Lab imports a season of experiments from a CSV file. Import is staged: you
+see a preview, and nothing is written until you confirm. If any row fails
+validation the whole file is rejected, so a bad row never leaves half a season
+behind.
 
-1. In this folder run `npm install` and `npm run build` using Node 22, then `npm run dev -- --host 127.0.0.1`.
-2. Try the files in `sample/` using the CSV panel. Valid data is staged until explicit confirmation; any error blocks the entire file. Existing experiment IDs cannot be overwritten.
-3. Match formats to see +12/+8 for the valid sample. Set the B format differently to verify raw A/B values with no winner or delta. Continued-watching rate 140% must be held; average percentage viewed 140% may be valid on replay. Refresh to verify persistence.
+## Columns
 
-Unchanged: browser-local storage, 100-view threshold, and delete behavior. No AWS credentials required. No uploaded or real channel data.
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | text | Experiment id. An existing id is never overwritten. |
+| `title` | text | Free text, e.g. `오프닝 훅: 질문형 vs 상황형`. |
+| `hook` | text | The one variable that changed. |
+| `window_hours` | number | Measurement window for each variant. Mixed windows are held, not compared. |
+| `a_views`, `b_views` | number | Views per variant. Below the threshold the result is `hold`. |
+| `a_impressions`, `b_impressions` | number | Impressions per variant. |
+| `a_continued`, `b_continued` | number | Continued-watching rate, percent. Bounded at 100. |
+| `a_avg_view_rate`, `b_avg_view_rate` | number | Average percentage viewed. May exceed 100 on replay. |
+
+## Samples
+
+- `sample/hook-lab-csv-valid-qa.csv` imports cleanly and shows a winner.
+- `sample/hook-lab-csv-invalid-qa.csv` has one bad row; the whole file is
+  rejected and nothing changes.
+
+Try both in the CSV panel. Change a variant's window to see the hold path, and
+reload the page to confirm the board is still there.
