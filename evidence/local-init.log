@@ -1,0 +1,3 @@
+Using an AI coding agent? Install the Amplify Gen 3 skill so the agent knows the Gen 3 commands and config:
+  aws agent-toolkit add-skill --skill-name aws-amplify
+{"ok": true, "data": {"app": "hook-lab", "type": "frontend-only", "config": "amplify.jsonc (updated)", "path": "[private project directory]"}, "next_steps": ["aws amplifygen3 deploy"]}
