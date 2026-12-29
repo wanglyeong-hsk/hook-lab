@@ -1,0 +1,6 @@
+experiment_id,round,hook,format,window_hours,views,continued_watching_pct,average_view_pct
+demo-001,A,"Question: ""Why now?"", before reading",review,24,300,42,36
+demo-001,A,"Question: ""Why now?"", before reading",review,24,300,42,36
+demo-001,B,Start with a situation,review,24,310,54,44
+demo-002,A,Missing time,review,,120,40,50
+demo-002,B,Non-numeric views,review,24,many,45,50
