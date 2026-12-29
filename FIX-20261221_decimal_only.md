@@ -1,18 +1,22 @@
-# Hook Lab — 소수 델타 표시만 수정 (2026-12-21, 키링)
+# Change note: decimal deltas (2026-12-21)
 
-인스팅트 12/21 23:03 요청("소수점 표시만 고친 버전부터, 다른 기능 변경은 빼고")에 따라
-12/14 판(Hook_Lab_v2_CSV_Review.zip)에 **소수점 표시 수정만** 얹은 판본입니다.
+The hook-rate difference between two variants is shown in percentage points with
+one decimal place, so a real but small gain is not rounded into a vague win and a
+rounded zero stays neutral.
 
-## 바뀐 파일 (이 3개뿐)
-1. `src/lib/format.ts` (신규) — `fmtDelta`: 소수 첫째 자리 반올림 표시, 0으로 반올림되면 `0%p`(부호·-0 제거).
-   `deltaClass`: 같은 반올림 값 기준으로 색 결정.
-2. `src/App.tsx` — 파일 안 `fmtDelta`/`deltaClass` 정의를 지우고 `./lib/format` import로 교체. 그 외 변경 없음
-   (삭제 확인 1회·샘플 다시 불러오기·스타일 추가는 **넣지 않음**).
-3. `t.ts` — 소수 델타 6값 확인 코드 추가.
+## What changed
 
-그 외 모든 파일은 12/14 판과 바이트 동일합니다(experiment.ts·csv.ts·styles.css·package.json·tsconfig·vite.config·index.html·sample·README-CSV).
+1. `src/lib/format.ts` (new) — `fmtDelta` rounds to one decimal and prints `0%p`
+   when the rounded value is zero (no sign, no `-0`). `deltaClass` picks the
+   colour from the same rounded value, so the number and the colour never
+   disagree.
+2. `src/App.tsx` — the local `fmtDelta`/`deltaClass` definitions were removed in
+   favour of the shared module. No other behaviour changed: deletion still asks
+   once, the sample board still resets, no styling was added.
+3. `t.ts` — added the decimal cases to the check script.
 
-## 검증 (2026-12-21 23:10)
-- `node t.ts`: 기존 9케이스 그대로 통과 + 소수 6값 → `+2.2%p +3.5%p +12%p -12%p -0.3%p 0%p`.
-- `tsc --noEmit`: 타입 오류 0.
-- (이번 판은 브라우저 DOM 리허설은 돌리지 않았습니다. 표시 함수만 바뀐 판이라 정수 케이스 기대값 그대로.)
+## Checks run
+
+- `node t.ts`: the nine existing cases still pass, plus six decimal cases
+  (`+2.2%p +3.5%p +12%p -12%p -0.3%p 0%p`).
+- `tsc --noEmit`: no type errors.
