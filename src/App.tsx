@@ -4,50 +4,53 @@ import {
   type Experiment,
   type Round,
   type RoundKey,
-  HOLD_TEXT,
   emptyExperiment,
   judgeExperiment,
   roundFormats,
   loadExperiments,
   saveExperiments,
+  swapSampleLanguage,
 } from './lib/experiment'
 import { fmtDelta, deltaClass } from './lib/format'
-
+import { holdText, readLang, t, writeLang, type Lang } from './lib/i18n'
+import { MIN_VIEWS } from './lib/experiment'
 
 function RoundEditor({
   label,
   round,
   format,
+  lang,
   onChange,
 }: {
   label: RoundKey
   round: Round
   format: string
+  lang: Lang
   onChange: (r: Round) => void
 }) {
   const num = (v: string): number | null => (v.trim() === '' ? null : Number(v))
 
   return (
     <div className={`round ${label.toLowerCase()}`}>
-      <span className="tag">회차 {label}</span>
-      <div className="field"><label htmlFor={`form-${label}`}>영상 형식</label><input id={`form-${label}`} value={format} onChange={e=>onChange({...round,format:e.target.value})} /></div>
+      <span className="tag">{t(lang, 'roundTag', { k: label })}</span>
+      <div className="field"><label htmlFor={`form-${label}`}>{t(lang, 'fieldFormat')}</label><input id={`form-${label}`} type="text" value={format} onChange={e=>onChange({...round,format:e.target.value})} /></div>
       <div className="field">
-        <label htmlFor={`hook-${label}`}>이번에 쓴 훅</label>
+        <label htmlFor={`hook-${label}`}>{t(lang, 'fieldHook')}</label>
         <input
           id={`hook-${label}`}
           type="text"
           value={round.hook}
-          placeholder="예: 상황형 — 폐업 직전 서점 주인이 꺼낸 책 한 권"
+          placeholder={t(lang, 'hookPlaceholder')}
           onChange={(e) => onChange({ ...round, hook: e.target.value })}
         />
       </div>
       <div className="field">
-        <label htmlFor={`win-${label}`}>게시 후 측정 시간(시간)</label>
+        <label htmlFor={`win-${label}`}>{t(lang, 'fieldWindow')}</label>
         <input
           id={`win-${label}`}
           type="number"
           min={1}
-          placeholder="예: 24"
+          placeholder={t(lang, 'windowPlaceholder')}
           value={round.windowHours > 0 ? round.windowHours : ''}
           onChange={(e) =>
             onChange({ ...round, windowHours: e.target.value.trim() === '' ? 0 : Number(e.target.value) })
@@ -55,7 +58,7 @@ function RoundEditor({
         />
       </div>
       <div className="field">
-        <label htmlFor={`views-${label}`}>조회수</label>
+        <label htmlFor={`views-${label}`}>{t(lang, 'fieldViews')}</label>
         <input
           id={`views-${label}`}
           type="number"
@@ -66,7 +69,7 @@ function RoundEditor({
       </div>
       <div className="row2">
         <div className="field">
-          <label htmlFor={`ret-${label}`}>계속 시청률(%)</label>
+          <label htmlFor={`ret-${label}`}>{t(lang, 'fieldRetention')}</label>
           <input
             id={`ret-${label}`}
             type="number"
@@ -78,7 +81,7 @@ function RoundEditor({
           />
         </div>
         <div className="field">
-          <label htmlFor={`avr-${label}`}>평균 조회율(%)</label>
+          <label htmlFor={`avr-${label}`}>{t(lang, 'fieldAvgViewRate')}</label>
           <input
             id={`avr-${label}`}
             type="number"
@@ -93,49 +96,45 @@ function RoundEditor({
   )
 }
 
-function VerdictBlock({ exp }: { exp: Experiment }) {
-  const v = useMemo(() => judgeExperiment(exp), [exp])
+function VerdictBlock({ exp, lang }: { exp: Experiment; lang: Lang }) {
+  const v = useMemo(() => judgeExperiment(exp, lang), [exp, lang])
 
   const formats = roundFormats(exp)
   if (v.kind === 'hold') {
     return (
       <div className="verdict hold">
-        <p className="headline">⏸ 판단 보류</p>
+        <p className="headline"><span className="dot" aria-hidden="true" />{t(lang, 'holdHeadline')}</p>
         <ul className="reasons">
           {v.reasons.map((r) => (
-            <li key={r}>{HOLD_TEXT[r]}</li>
+            <li key={r}>{holdText(lang, r, MIN_VIEWS)}</li>
           ))}
         </ul>
-        {v.reasons.includes('format-mismatch') && !v.reasons.includes('invalid-metrics') && !v.reasons.includes('missing-metrics') && formats.A && formats.B ? <div aria-label="형식별 A/B 원본 수치"><p>형식이 달라 원본 수치만 표시해요. 순위와 차이는 표시하지 않아요.</p>{(['A','B'] as const).map(k=><p key={k}>회차 {k} ({formats[k]}) · 조회수 {exp.rounds[k].views} · 계속 시청률 {exp.rounds[k].retention}% · 평균 조회율 {exp.rounds[k].avgViewRate}%</p>)}</div> : <p className="note">조건을 맞추면 수치 비교가 열려요.</p>}
+        {v.reasons.includes('format-mismatch') && !v.reasons.includes('invalid-metrics') && !v.reasons.includes('missing-metrics') && formats.A && formats.B ? <div aria-label={t(lang, 'formatOnlyNote')}><p>{t(lang, 'formatOnlyNote')}</p>{(['A','B'] as const).map(k=><p key={k}>{t(lang, 'formatOnlyRow', { k, format: formats[k], views: String(exp.rounds[k].views), ret: String(exp.rounds[k].retention), avg: String(exp.rounds[k].avgViewRate) })}</p>)}</div> : <p className="note">{t(lang, 'holdNote')}</p>}
       </div>
     )
   }
 
   const winner =
     v.better === 'tie'
-      ? '차이 없음'
+      ? t(lang, 'winnerTie')
       : v.better === 'mixed'
-        ? '지표가 엇갈려 우열 없음'
-        : `회차 ${v.better}가 앞섬`
+        ? t(lang, 'winnerMixed')
+        : t(lang, 'winnerRound', { k: v.better })
 
   return (
     <div className="verdict compare">
-      <p className="headline">📊 비교 가능 — {winner}</p>
+      <p className="headline"><span className="dot" aria-hidden="true" />{t(lang, 'compareHeadline', { winner })}</p>
       <div className="deltas">
         <div className="delta">
-          <span className="k">계속 시청률 (B−A)</span>
+          <span className="k">{t(lang, 'deltaRetention')}</span>
           <span className={`v ${deltaClass(v.retentionDelta)}`}>{fmtDelta(v.retentionDelta)}</span>
         </div>
         <div className="delta">
-          <span className="k">평균 조회율 (B−A)</span>
+          <span className="k">{t(lang, 'deltaViewRate')}</span>
           <span className={`v ${deltaClass(v.viewRateDelta)}`}>{fmtDelta(v.viewRateDelta)}</span>
         </div>
       </div>
-      {v.better === 'mixed' && (
-        <p className="note">
-          두 지표가 서로 반대 방향이라 어느 회차가 낫다고 말하지 않아요. 위 수치만 보고 다음 회차를 정해 주세요.
-        </p>
-      )}
+      {v.better === 'mixed' && <p className="note">{t(lang, 'mixedNote')}</p>}
       <p className="note">{v.note}</p>
     </div>
   )
@@ -143,10 +142,12 @@ function VerdictBlock({ exp }: { exp: Experiment }) {
 
 function Editor({
   exp,
+  lang,
   onChange,
   onDelete,
 }: {
   exp: Experiment
+  lang: Lang
   onChange: (e: Experiment) => void
   onDelete: () => void
 }) {
@@ -156,33 +157,33 @@ function Editor({
   return (
     <>
       <div className="panel">
-        <h3>실험 설계</h3>
-        <p className="sub">한 번에 변수 하나만 바꾸고, 비교 조건을 같이 적어 두세요.</p>
+        <h3>{t(lang, 'designTitle')}</h3>
+        <p className="sub">{t(lang, 'designSub')}</p>
 
         <div className="field">
-          <label htmlFor="title">실험 제목</label>
+          <label htmlFor="title">{t(lang, 'titleLabel')}</label>
           <input
             id="title"
             type="text"
             value={exp.title}
-            placeholder="예: 오프닝 훅: 질문형 vs 상황형"
+            placeholder={t(lang, 'titlePlaceholder')}
             onChange={(e) => set({ title: e.target.value })}
           />
         </div>
 
         <div className="field">
-          <label htmlFor="hyp">가설</label>
+          <label htmlFor="hyp">{t(lang, 'hypothesisLabel')}</label>
           <textarea
             id="hyp"
             value={exp.hypothesis}
-            placeholder="예: 질문형보다 상황을 바로 보여 주는 오프닝이 더 오래 시청을 잡아끌 것이다."
+            placeholder={t(lang, 'hypothesisPlaceholder')}
             onChange={(e) => set({ hypothesis: e.target.value })}
           />
         </div>
 
         <div className="row2">
           <div className="field">
-            <label htmlFor="variable">이번에 바꾼 변수</label>
+            <label htmlFor="variable">{t(lang, 'variableLabel')}</label>
             <input
               id="variable"
               type="text"
@@ -192,49 +193,49 @@ function Editor({
           </div>
 
         </div>
-        <p className="hint">회차마다 형식을 적어 주세요. 형식이 다르면 원본 수치만 보여주고 우열은 보류해요.</p>
+        <p className="hint">{t(lang, 'formatHint')}</p>
       </div>
 
       <div className="panel">
-        <h3>회차 두 건</h3>
-        <p className="sub">같은 측정 시간으로 맞춰야 수치 차이를 낼 수 있어요.</p>
+        <h3>{t(lang, 'roundsTitle')}</h3>
+        <p className="sub">{t(lang, 'roundsSub')}</p>
         <div className="rounds">
-          <RoundEditor label="A" format={roundFormats(exp).A} round={exp.rounds.A} onChange={(r) => setRound('A', r)} />
-          <RoundEditor label="B" format={roundFormats(exp).B} round={exp.rounds.B} onChange={(r) => setRound('B', r)} />
+          <RoundEditor label="A" lang={lang} format={roundFormats(exp).A} round={exp.rounds.A} onChange={(r) => setRound('A', r)} />
+          <RoundEditor label="B" lang={lang} format={roundFormats(exp).B} round={exp.rounds.B} onChange={(r) => setRound('B', r)} />
         </div>
       </div>
 
       <div className="panel">
-        <h3>판정</h3>
-        <p className="sub">조건이 같을 때만 수치 차이와 우열을 보여 주고, 원인을 단정하지 않아요.</p>
-        <VerdictBlock exp={exp} />
+        <h3>{t(lang, 'verdictTitle')}</h3>
+        <p className="sub">{t(lang, 'verdictSub')}</p>
+        <VerdictBlock exp={exp} lang={lang} />
       </div>
 
       <div className="panel">
-        <h3>회고</h3>
-        <p className="sub">한 줄 결론과 다음에 바꿀 것을 남겨 두면 다음 회차가 가벼워져요.</p>
+        <h3>{t(lang, 'retroTitle')}</h3>
+        <p className="sub">{t(lang, 'retroSub')}</p>
         <div className="field">
-          <label htmlFor="retro">한 줄 결론</label>
+          <label htmlFor="retro">{t(lang, 'retroLabel')}</label>
           <textarea
             id="retro"
             value={exp.retro}
-            placeholder="예: 상황형이 계속 시청에서 앞섰지만 표본이 작아 다시 볼 필요가 있어요."
+            placeholder={t(lang, 'retroPlaceholder')}
             onChange={(e) => set({ retro: e.target.value })}
           />
         </div>
         <div className="field">
-          <label htmlFor="next">다음에 바꿀 것</label>
+          <label htmlFor="next">{t(lang, 'nextLabel')}</label>
           <input
             id="next"
             type="text"
             value={exp.nextChange}
-            placeholder="예: 같은 훅으로 표본 2배 모으기"
+            placeholder={t(lang, 'nextPlaceholder')}
             onChange={(e) => set({ nextChange: e.target.value })}
           />
         </div>
         <div className="actions">
           <button className="danger" onClick={onDelete}>
-            이 실험 삭제
+            {t(lang, 'deleteExperiment')}
           </button>
         </div>
       </div>
@@ -243,6 +244,7 @@ function Editor({
 }
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(() => readLang())
   const [list, setList] = useState<Experiment[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const hydrated = useRef(false)
@@ -250,11 +252,11 @@ export default function App() {
   const [importError,setImportError]=useState('')
   const [imported,setImported]=useState('')
   const fileGeneration=useRef(0)
-  const preview=useMemo(()=>csv?previewCsv(csv.text,list.map(e=>e.id)):null,[csv,list])
-  const confirmImport=()=>{if(!preview||preview.errors.length||!preview.experiments.length)return;setList([...preview.experiments,...list]);setActiveId(preview.experiments[0].id);setImported(`${preview.experiments.length}개 실험을 저장했어요.`);setCsv(null)}
+  const preview=useMemo(()=>csv?previewCsv(csv.text,list.map(e=>e.id),lang):null,[csv,list,lang])
+  const confirmImport=()=>{if(!preview||preview.errors.length||!preview.experiments.length)return;setList([...preview.experiments,...list]);setActiveId(preview.experiments[0].id);setImported(t(lang,preview.experiments.length===1?'csvImportedOne':'csvImported',{n:preview.experiments.length}));setCsv(null)}
 
   useEffect(() => {
-    const loaded = loadExperiments()
+    const loaded = loadExperiments(readLang())
     setList(loaded)
     setActiveId(loaded[0]?.id ?? null)
     hydrated.current = true
@@ -266,13 +268,27 @@ export default function App() {
     saveExperiments(list)
   }, [list])
 
+  useEffect(() => {
+    writeLang(lang)
+    document.documentElement.lang = lang
+    document.title = t(lang, 'docTitle')
+  }, [lang])
+
+  const toggleLang = () => {
+    const next: Lang = lang === 'en' ? 'ko' : 'en'
+    setLang(next)
+    setList((prev) => swapSampleLanguage(prev, next))
+    setImportError('')
+    setImported('')
+  }
+
   const active = list.find((e) => e.id === activeId) ?? null
 
   const update = (next: Experiment) =>
     setList((prev) => prev.map((e) => (e.id === next.id ? next : e)))
 
   const add = () => {
-    const e = emptyExperiment()
+    const e = emptyExperiment(lang)
     setList((prev) => [e, ...prev])
     setActiveId(e.id)
   }
@@ -291,42 +307,44 @@ export default function App() {
       <header className="top">
         <div className="brand">
           <h1>Hook Lab</h1>
-          <p>
-            회차마다 훅 하나를 바꾸고, 같은 조건끼리만 비교해서 다음 회차를 정하는 기록장. 모든 데이터는
-            이 브라우저에만 저장돼요.
-          </p>
+          <p>{t(lang, 'tagline')}</p>
         </div>
-        <button className="primary" onClick={add}>
-          + 새 실험
-        </button>
+        <div className="head-actions">
+          <button className="lang-toggle" onClick={toggleLang} aria-label={t(lang, 'langButtonLabel')} lang={lang === 'en' ? 'ko' : 'en'}>
+            {t(lang, 'langButton')}
+          </button>
+          <button className="primary" onClick={add}>
+            {t(lang, 'newExperiment')}
+          </button>
+        </div>
       </header>
 
-      <section className="panel csv-panel" aria-label="CSV 가져오기">
-        <h2>CSV 가져오기</h2><p className="sub">형식과 수치를 확인하고 가져오세요. 오류가 하나라도 있으면 파일 전체를 보관함에 반영하지 않아요.</p>
-        <label htmlFor="csv-file">실험 CSV 파일</label> <input id="csv-file" type="file" accept=".csv,text/csv" onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';const request=++fileGeneration.current;setCsv(null);setImportError('');setImported('');if(!file)return;try{if(file.size>1_000_000)throw Error('CSV는 1MB 이하만 열 수 있어요.');const text=await file.text();if(request===fileGeneration.current)setCsv({name:file.name,text})}catch(e){if(request===fileGeneration.current)setImportError((e as Error).message)}}}/>
+      <section className="panel csv-panel" aria-label={t(lang, 'csvTitle')}>
+        <h2>{t(lang, 'csvTitle')}</h2><p className="sub">{t(lang, 'csvSub')}</p>
+        <label htmlFor="csv-file">{t(lang, 'csvFileLabel')}</label> <input id="csv-file" type="file" accept=".csv,text/csv" onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';const request=++fileGeneration.current;setCsv(null);setImportError('');setImported('');if(!file)return;try{if(file.size>1_000_000)throw Error(t(lang,'csvTooBigRead'));const text=await file.text();if(request===fileGeneration.current)setCsv({name:file.name,text})}catch(e){if(request===fileGeneration.current)setImportError((e as Error).message)}}}/>
         {importError&&<p role="alert">{importError}</p>}{imported&&<p role="status">{imported}</p>}
-        {csv&&preview&&<div className="csv-preview"><h3>미리보기: {csv.name}</h3>
-          {preview.errors.length>0&&<ul role="alert">{preview.errors.slice(0,40).map((v,i)=><li key={i}>{v}</li>)}{preview.errors.length>40&&<li>그 외 오류 {preview.errors.length-40}건</li>}</ul>}
-          <p>{preview.experiments.length}개 실험 · 아직 저장하지 않았어요.</p>
-          {preview.experiments.slice(0,20).map(exp=><div className="csv-item" key={exp.id}><strong>{exp.title}</strong>{(['A','B'] as const).map(k=>{const r=exp.rounds[k];return <p key={k}>{k} · {r.format} · {r.hook} · {r.windowHours}h · 조회 {r.views} · 계속 {r.retention}% · 평균 {r.avgViewRate}%</p>})}</div>)}
-          {preview.experiments.length>20&&<p>처음 20개 실험만 펼쳐 보여요.</p>}
-          <button className="primary" disabled={preview.errors.length>0||!preview.experiments.length} onClick={confirmImport}>확인하고 가져오기</button> <button onClick={()=>{fileGeneration.current++;setCsv(null)}}>취소</button>
+        {csv&&preview&&<div className="csv-preview"><h3>{t(lang,'csvPreviewTitle',{name:csv.name})}</h3>
+          {preview.errors.length>0&&<ul role="alert">{preview.errors.slice(0,40).map((v,i)=><li key={i}>{v}</li>)}{preview.errors.length>40&&<li>{t(lang,'csvMoreErrors',{n:preview.errors.length-40})}</li>}</ul>}
+          <p>{t(lang,preview.experiments.length===1?'csvPreviewCountOne':'csvPreviewCount',{n:preview.experiments.length})}</p>
+          {preview.experiments.slice(0,20).map(exp=><div className="csv-item" key={exp.id}><strong>{exp.title}</strong>{(['A','B'] as const).map(k=>{const r=exp.rounds[k];return <p key={k}>{t(lang,'csvRowLine',{k,format:r.format??'',hook:r.hook,window:r.windowHours,views:String(r.views),ret:String(r.retention),avg:String(r.avgViewRate)})}</p>})}</div>)}
+          {preview.experiments.length>20&&<p>{t(lang,'csvFirst20')}</p>}
+          <button className="primary" disabled={preview.errors.length>0||!preview.experiments.length} onClick={confirmImport}>{t(lang,'csvConfirm')}</button> <button onClick={()=>{fileGeneration.current++;setCsv(null)}}>{t(lang,'csvCancel')}</button>
         </div>}
       </section>
       <div className="layout">
         <aside className="list">
-          <h2>실험 목록</h2>
-          {list.length === 0 && <div className="empty">아직 실험이 없어요. 새 실험을 눌러 시작하세요.</div>}
+          <h2>{t(lang,'listTitle')}</h2>
+          {list.length === 0 && <div className="empty">{t(lang,'listEmpty')}</div>}
           {list.map((e) => (
             <button
               key={e.id}
               className={`list-item ${e.id === activeId ? 'active' : ''}`}
               onClick={() => setActiveId(e.id)}
             >
-              <span className="t">{e.title || '(제목 없음)'}</span>
+              <span className="t">{e.title || t(lang,'noTitle')}</span>
               <span className="s">
-                {roundFormats(e).A || '미지정'} / {roundFormats(e).B || '미지정'} · {e.rounds.A.windowHours > 0 ? `${e.rounds.A.windowHours}h` : '시간 미입력'} vs{' '}
-                {e.rounds.B.windowHours > 0 ? `${e.rounds.B.windowHours}h` : '시간 미입력'}
+                {roundFormats(e).A || t(lang,'unset')} / {roundFormats(e).B || t(lang,'unset')} · {e.rounds.A.windowHours > 0 ? `${e.rounds.A.windowHours}h` : t(lang,'noWindow')} vs{' '}
+                {e.rounds.B.windowHours > 0 ? `${e.rounds.B.windowHours}h` : t(lang,'noWindow')}
               </span>
             </button>
           ))}
@@ -334,13 +352,13 @@ export default function App() {
 
         <main>
           {active ? (
-            <Editor exp={active} onChange={update} onDelete={remove} />
+            <Editor exp={active} lang={lang} onChange={update} onDelete={remove} />
           ) : (
             <div className="panel">
               <div className="empty">
-                왼쪽에서 실험을 고르거나 <strong>새 실험</strong>을 눌러 시작하세요.
+                {t(lang,'emptyMain')}
                 <br />
-                처음 열었다면 가상 예시 두 건이 들어 있어요.
+                {t(lang,'emptyMainFirstOpen')}
               </div>
             </div>
           )}

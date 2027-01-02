@@ -1,3 +1,5 @@
+import { t, holdText, type Lang } from './i18n'
+
 export type RoundKey = 'A' | 'B'
 
 export type Round = {
@@ -52,14 +54,6 @@ export type Verdict =
       note: string
     }
 
-export const HOLD_TEXT: Record<HoldReason, string> = {
-  'invalid-metrics': '조회수는 0 이상의 정수, 계속 시청률은 0~100%, 평균 조회율은 0 이상이어야 해요.',
-  'missing-metrics': '두 회차의 조회수·계속 시청률·평균 조회율이 모두 채워져야 비교할 수 있어요.',
-  'missing-window': '게시 후 측정 시간을 두 회차 모두 적어야 비교할 수 있어요. 비어 있으면 0시간으로 보지 않아요.',
-  'window-mismatch': '측정 기간이 달라 판단을 보류했어요. 같은 시간으로 맞춰야 비교가 돼요.',
-  'format-mismatch': '회차 포맷이 달라 판단을 보류했어요. 포맷을 고정해야 훅의 영향만 볼 수 있어요.',
-  'low-sample': `조회수가 ${MIN_VIEWS} 미만이면 우열을 말하지 않아요. 표본이 작으면 흔들림이 커요.`,
-}
 
 const filled = (v: number | null): v is number => v !== null && Number.isFinite(v)
 
@@ -71,7 +65,7 @@ const validWindow = (h: number | null | undefined): boolean =>
  * 같은 조건인지 먼저 보고, 조건이 같을 때만 수치 차이를 낸다.
  * 차이가 있어도 그것이 '원인'이라고 단정하지 않는다 — 수치만 보여 준다.
  */
-export function judge(a: Round, b: Round): Verdict {
+export function judge(a: Round, b: Round, lang: Lang = 'en'): Verdict {
   const reasons: HoldReason[] = []
 
   const bothFilled =
@@ -100,7 +94,7 @@ export function judge(a: Round, b: Round): Verdict {
     return {
       kind: 'hold',
       reasons,
-      note: reasons.map((r) => HOLD_TEXT[r]).join(' '),
+      note: reasons.map((r) => holdText(lang, r, MIN_VIEWS)).join(' '),
     }
   }
 
@@ -123,15 +117,15 @@ export function judge(a: Round, b: Round): Verdict {
     retentionDelta,
     viewRateDelta,
     better,
-    note: '수치 차이만 보여 줘요. 이 차이가 훅 때문이라고 단정하지는 않아요.',
+    note: t(lang, 'compareNote'),
   }
 }
 
 /** 실험 하나에 포맷 조건까지 함께 걸어 판정한다. */
 export const roundFormats = (e: Experiment) => ({ A: (e.rounds.A.format ?? e.format ?? '').trim(), B: (e.rounds.B.format ?? e.format ?? '').trim() })
 
-export function judgeExperiment(exp: Experiment): Verdict {
-  const base = judge(exp.rounds.A, exp.rounds.B)
+export function judgeExperiment(exp: Experiment, lang: Lang = 'en'): Verdict {
+  const base = judge(exp.rounds.A, exp.rounds.B, lang)
   const formats = roundFormats(exp)
   if (!formats.A || !formats.B || formats.A.toLowerCase() !== formats.B.toLowerCase()) {
     const reasons: HoldReason[] = base.kind === 'hold' ? [...base.reasons] : []
@@ -139,7 +133,7 @@ export function judgeExperiment(exp: Experiment): Verdict {
     return {
       kind: 'hold',
       reasons,
-      note: reasons.map((r) => HOLD_TEXT[r]).join(' '),
+      note: reasons.map((r) => holdText(lang, r, MIN_VIEWS)).join(' '),
     }
   }
   return base
@@ -147,15 +141,15 @@ export function judgeExperiment(exp: Experiment): Verdict {
 
 const STORE_KEY = 'hook-lab.v1'
 
-export function loadExperiments(): Experiment[] {
+export function loadExperiments(lang: Lang = 'en'): Experiment[] {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    if (!raw) return seedExperiments()
+    if (!raw) return seedExperiments(lang)
     const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return seedExperiments()
+    if (!Array.isArray(parsed)) return seedExperiments(lang)
     return parsed as Experiment[]
   } catch {
-    return seedExperiments()
+    return seedExperiments(lang)
   }
 }
 
@@ -171,13 +165,13 @@ export function emptyRound(): Round {
   return { hook: '', windowHours: 24, views: null, retention: null, avgViewRate: null }
 }
 
-export function emptyExperiment(): Experiment {
+export function emptyExperiment(lang: Lang = 'en'): Experiment {
   return {
     id: newId(),
     title: '',
     hypothesis: '',
-    variable: '훅',
-    format: '리뷰형',
+    variable: t(lang, 'defaultVariable'),
+    format: t(lang, 'defaultFormat'),
     status: 'draft',
     rounds: { A: emptyRound(), B: emptyRound() },
     retro: '',
@@ -190,37 +184,71 @@ export function emptyExperiment(): Experiment {
  * 첫 화면에서 바로 눌러 볼 수 있는 가상 예시.
  * 실제 채널·작품 데이터가 아니다. 24시간 동일 조건, 바꾼 변수는 훅 하나.
  */
-export function seedExperiments(): Experiment[] {
+export function seedExperiments(lang: Lang = 'en'): Experiment[] {
   return [
     {
       id: 'demo_24h',
-      title: '오프닝 훅: 질문형 vs 상황형',
-      hypothesis: '질문형 오프닝보다 상황을 바로 보여 주는 오프닝이 더 오래 시청을 잡아끌 것이다.',
-      variable: '훅',
-      format: '리뷰형',
+      title: t(lang, 'seed1Title'),
+      hypothesis: t(lang, 'seed1Hypothesis'),
+      variable: t(lang, 'defaultVariable'),
+      format: t(lang, 'defaultFormat'),
       status: 'measured',
       rounds: {
-        A: { hook: '질문형 — "이 책, 왜 3년째 팔릴까요?"', windowHours: 24, views: 300, retention: 42, avgViewRate: 36 },
-        B: { hook: '상황형 — "폐업 직전 서점 주인이 꺼낸 책 한 권"', windowHours: 24, views: 310, retention: 54, avgViewRate: 44 },
+        A: { hook: t(lang, 'seed1HookA'), windowHours: 24, views: 300, retention: 42, avgViewRate: 36 },
+        B: { hook: t(lang, 'seed1HookB'), windowHours: 24, views: 310, retention: 54, avgViewRate: 44 },
       },
-      retro: '상황형이 계속 시청에서 앞섰어요. 다만 조회수가 비슷해 표본이 커지면 다시 볼 필요가 있어요.',
-      nextChange: '같은 상황형 훅으로 표본을 2배까지 모아 보기',
+      retro: t(lang, 'seed1Retro'),
+      nextChange: t(lang, 'seed1Next'),
       updatedAt: Date.now(),
     },
     {
       id: 'demo_hold',
-      title: '오프닝 훅: 측정 기간이 다른 경우',
-      hypothesis: '상황형 훅이 계속 시청을 더 잡아끌 것이다.',
-      variable: '훅',
-      format: '리뷰형',
+      title: t(lang, 'seed2Title'),
+      hypothesis: t(lang, 'seed2Hypothesis'),
+      variable: t(lang, 'defaultVariable'),
+      format: t(lang, 'defaultFormat'),
       status: 'measured',
       rounds: {
-        A: { hook: '질문형', windowHours: 24, views: 300, retention: 42, avgViewRate: 36 },
-        B: { hook: '상황형', windowHours: 48, views: 610, retention: 54, avgViewRate: 44 },
+        A: { hook: t(lang, 'seed2HookA'), windowHours: 24, views: 300, retention: 42, avgViewRate: 36 },
+        B: { hook: t(lang, 'seed2HookB'), windowHours: 48, views: 610, retention: 54, avgViewRate: 44 },
       },
       retro: '',
       nextChange: '',
       updatedAt: Date.now(),
     },
   ]
+}
+
+const sameSample = (a: Experiment, b: Experiment) =>
+  a.title === b.title &&
+  a.hypothesis === b.hypothesis &&
+  a.retro === b.retro &&
+  a.nextChange === b.nextChange &&
+  (['A', 'B'] as const).every((k) => {
+    const x = a.rounds[k]
+    const y = b.rounds[k]
+    return (
+      x.hook === y.hook &&
+      (x.format ?? '') === (y.format ?? '') &&
+      x.windowHours === y.windowHours &&
+      x.views === y.views &&
+      x.retention === y.retention &&
+      x.avgViewRate === y.avgViewRate
+    )
+  })
+
+/**
+ * The two fictional samples exist in both languages. When the language changes and the
+ * stored sample is still untouched, swap in the copy for the new language; an edited
+ * sample is left alone.
+ */
+export function swapSampleLanguage(list: Experiment[], to: Lang): Experiment[] {
+  const target = seedExperiments(to)
+  const other = seedExperiments(to === 'en' ? 'ko' : 'en')
+  return list.map((e) => {
+    const next = target.find((x) => x.id === e.id)
+    const prev = other.find((x) => x.id === e.id)
+    if (!next || !prev) return e
+    return sameSample(e, prev) ? { ...next, updatedAt: Date.now() } : e
+  })
 }
