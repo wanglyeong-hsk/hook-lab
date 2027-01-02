@@ -7,16 +7,21 @@ behind.
 
 ## Columns
 
+One row per variant, eight columns, in this order:
+
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | text | Experiment id. An existing id is never overwritten. |
-| `title` | text | Free text, e.g. `오프닝 훅: 질문형 vs 상황형`. |
-| `hook` | text | The one variable that changed. |
-| `window_hours` | number | Measurement window for each variant. Mixed windows are held, not compared. |
-| `a_views`, `b_views` | number | Views per variant. Below the threshold the result is `hold`. |
-| `a_impressions`, `b_impressions` | number | Impressions per variant. |
-| `a_continued`, `b_continued` | number | Continued-watching rate, percent. Bounded at 100. |
-| `a_avg_view_rate`, `b_avg_view_rate` | number | Average percentage viewed. May exceed 100 on replay. |
+| `experiment_id` | text | Groups the two rows of one experiment. An existing id is never overwritten. |
+| `round` | text | `A` or `B`. A and B are rows, not columns. |
+| `hook` | text | The hook used in that round. |
+| `format` | text | Video format. If the two rounds differ, only the raw numbers are shown and no winner is named. |
+| `window_hours` | number | Measurement window in hours, a whole number above 0. Mixed windows are held, not compared. |
+| `views` | number | Whole number, 0 or more. Below 100 in either round the result is `hold`. |
+| `continued_watching_pct` | number | Continued-watching rate, percent, 0 to 100. |
+| `average_view_pct` | number | Average percentage viewed. May exceed 100 on replay. |
+
+There is no `impressions` column and no hook-rate column: the app compares the
+continued-watching rate and the average view rate, in percentage points.
 
 ## Samples
 

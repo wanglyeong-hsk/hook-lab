@@ -1,8 +1,8 @@
 # Hook Lab
 
 A no-login A/B notebook for small YouTube channels. You change one thing per
-upload; Hook Lab tells you whether the change actually did anything, and refuses
-to declare a winner when the sample is too small.
+upload; Hook Lab compares two variants only when the conditions match, and
+refuses to declare a winner when the sample is too small.
 
 **Live app:** https://hooklab.amplify.app
 
@@ -13,17 +13,20 @@ Amplify Hosting (ap-southeast-2) on the free tier.
 
 ## What it does
 
-- Records an experiment as two variants (A/B) with the two numbers a creator
-  already has: impressions and views, plus the hook's continued-watching rate.
-- Turns them into a hook rate and shows the difference in **percentage points
-  with one decimal** (+2.2 / -2.2), so a small real gain is not rounded into a
-  vague win and a rounded zero stays neutral.
-- Shows **hold** instead of a winner when the sample is below the threshold, or
-  when the two variants were measured over different windows.
+- Records an experiment as two variants (A/B): the hook you changed, the video
+  format, the measurement window, and three numbers a creator already has,
+  views, continued-watching rate and average percentage viewed.
+- Compares only when both variants used the same window and the same format and
+  each has at least 100 views, then shows the gap in **percentage points**,
+  rounded to a tenth of a point (+12%p / +8%p).
+- Shows **hold**, with the reason, when the sample is small, the windows differ,
+  the formats differ, or a value is impossible.
 - Imports a season of numbers as CSV: preview first, explicit confirm, and the
   whole file is rejected if any row fails validation (nothing is half-applied).
 - Keeps everything in the browser's `localStorage`. No account, no backend, no
   upload, no analytics.
+- English by default, with a 한국어 toggle in the header that switches every
+  label, message and sample.
 
 ## Run it locally
 
